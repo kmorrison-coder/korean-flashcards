@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Korean Flashcards</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+
+        .flip-card {
+            background-color: transparent;
+            width: 100%;
+            height: 300px;
+            perspective: 1000px; /* 3D effect */
+        }
+
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .flipped .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .flip-card-front, .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden; /* Safari */
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .flip-card-front {
+            background-color: #ffffff;
+        }
+
+        .flip-card-back {
+            background-color: #60a5fa;
+            color: white;
+            transform: rotateY(180deg);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+<div class="bg-white rounded-3xl shadow-2xl p-8 max-w-lg w-full transform transition-transform duration-300">
+    <!-- Header -->
+    <div class="flex flex-col items-center mb-6">
+        <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 text-center mb-2">Korean Flashcards</h1>
+        <p class="text-sm sm:text-base text-gray-600 text-center">Click the English word to prove you know it!</p>
+    </div>
+
+    <!-- Score & Progress -->
+    <div class="flex justify-around items-center text-center text-gray-700 font-semibold mb-6">
+        <div class="flex-1">
+            <p class="text-3xl" id="score">0</p>
+            <p class="text-sm">Correct</p>
+        </div>
+        <div class="flex-1">
+            <p class="text-3xl" id="totalAttempts">0</p>
+            <p class="text-sm">Total</p>
+        </div>
+    </div>
+
+    <!-- Flashcard Container -->
+    <div class="mb-8">
+        <div class="flip-card" id="flashcard">
+            <div class="flip-card-inner">
+                <div class="flip-card-front">
+                    <p class="text-6xl text-gray-800" id="korean-word">안녕하세요</p>
+                </div>
+                <div class="flip-card-back">
+                    <p class="text-4xl text-white" id="english-word">Hello</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Feedback Message -->
+    <p id="feedback-message" class="text-center font-semibold h-6 mb-4"></p>
+
+    <!-- Multiple Choice Buttons -->
+    <div id="choices-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Buttons will be dynamically added here -->
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+        // --- Vocabulary Data & State ---
+        let vocabulary = [
+            { korean: '거품, 비눗방울', english: 'bubble', mastery: 0 },
+            { korean: '나라, 국가', english: 'country', mastery: 0 },
+            { korean: '덮다, 가리다', english: 'cover', mastery: 0 },
+            { korean: '몇몇의', english: 'couple', mastery: 0 },
+            { korean: '공개적인, 대중의', english: 'public', mastery: 0 },
+            { korean: '출판하다', english: 'publish', mastery: 0 },
+            { korean: '벌주다', english: 'punish', mastery: 0 },
+            { korean: '만지다', english: 'touch', mastery: 0 },
+            { korean: '퍼즐', english: 'puzzle', mastery: 0 },
+            { korean: '곤란함, 문제', english: 'trouble', mastery: 0 },
+        ];
+
+        let state = {
+            currentCardIndex: 0,
+            score: 0,
+            totalAttempts: 0,
+        };
+
+        // --- DOM Elements ---
+        const koreanWordEl = document.getElementById('korean-word');
+        const englishWordEl = document.getElementById('english-word');
+        const scoreEl = document.getElementById('score');
+        const totalAttemptsEl = document.getElementById('totalAttempts');
+        const flashcardEl = document.getElementById('flashcard');
+        const choicesContainer = document.getElementById('choices-container');
+        const feedbackMessageEl = document.getElementById('feedback-message');
+
+        // --- Core Functions ---
+
+        /**
+         * Shuffles an array using the Fisher-Yates algorithm.
+         */
+        const shuffleArray = (array) => {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        };
+
+        /**
+         * Selects the next card to display based on mastery.
+         */
+        const getNextCard = () => {
+            const minMastery = Math.min(...vocabulary.map(card => card.mastery));
+            const leastMasteredCards = vocabulary.filter(card => card.mastery === minMastery);
+            const randomIndex = Math.floor(Math.random() * leastMasteredCards.length);
+            const selectedCard = leastMasteredCards[randomIndex];
+            state.currentCardIndex = vocabulary.findIndex(card => card.korean === selectedCard.korean);
+        };
+
+        /**
+         * Generates and shuffles a list of multiple-choice answers.
+         */
+        const generateChoices = () => {
+            const currentCard = vocabulary[state.currentCardIndex];
+            const correctChoice = currentCard.english;
+
+            // Filter out the correct answer to get distractors
+            const otherWords = vocabulary.filter(card => card.english !== correctChoice);
+            
+            // Shuffle the other words and take the first three as distractors
+            const distractors = shuffleArray(otherWords).slice(0, 3).map(card => card.english);
+            
+            const choices = [correctChoice, ...distractors];
+            return shuffleArray(choices);
+        };
+
+        /**
+         * Renders the multiple-choice buttons.
+         */
+        const renderChoices = () => {
+            choicesContainer.innerHTML = '';
+            const choices = generateChoices();
+
+            choices.forEach(choice => {
+                const button = document.createElement('button');
+                button.textContent = choice;
+                button.classList.add(
+                    'bg-white', 'hover:bg-blue-100', 'text-gray-800', 'font-bold',
+                    'py-3', 'px-4', 'rounded-full', 'shadow-lg',
+                    'transition', 'duration-200', 'text-sm', 'sm:text-base',
+                    'border-2', 'border-gray-300'
+                );
+
+                button.addEventListener('click', () => {
+                    handleChoiceClick(choice);
+                });
+                choicesContainer.appendChild(button);
+            });
+        };
+
+        /**
+         * Handles a multiple-choice button click.
+         */
+        const handleChoiceClick = (selectedChoice) => {
+            state.totalAttempts++;
+            const currentCard = vocabulary[state.currentCardIndex];
+            const correctAnswer = currentCard.english;
+            
+            if (selectedChoice === correctAnswer) {
+                state.score++;
+                currentCard.mastery++;
+                feedbackMessageEl.textContent = 'Correct!';
+                feedbackMessageEl.style.color = 'green';
+            } else {
+                feedbackMessageEl.textContent = `Incorrect. The correct answer is: ${correctAnswer}`;
+                feedbackMessageEl.style.color = 'red';
+            }
+            
+            scoreEl.textContent = state.score;
+            totalAttemptsEl.textContent = state.totalAttempts;
+
+            // Flip the card and disable the buttons
+            flashcardEl.classList.add('flipped');
+            const choiceButtons = choicesContainer.querySelectorAll('button');
+            choiceButtons.forEach(btn => btn.disabled = true);
+            
+            // Wait a moment before moving to the next card
+            setTimeout(() => {
+                getNextCard();
+                updateUI();
+            }, 1500);
+        };
+
+        /**
+         * Updates the UI with the current card's data and new choices.
+         */
+        const updateUI = () => {
+            const currentCard = vocabulary[state.currentCardIndex];
+            koreanWordEl.textContent = currentCard.korean;
+            englishWordEl.textContent = currentCard.english;
+            scoreEl.textContent = state.score;
+            totalAttemptsEl.textContent = state.totalAttempts;
+
+            flashcardEl.classList.remove('flipped');
+            feedbackMessageEl.textContent = '';
+            renderChoices();
+        };
+
+        // --- Initialization ---
+        getNextCard();
+        updateUI();
+
+    });
+</script>
+
+</body>
+</html>
